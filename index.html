@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#1a1d21">
+<link rel="manifest" href="/manifest.json">
+<title>啃鸭头个人看盘看板 · 每日格局</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; background:#f5f6f8; color:#1a1d21; }
+  header { padding:12px 14px 6px; }
+  header h1 { font-size:17px; font-weight:700; display:inline-block; }
+  header .src { font-size:11px; color:#8a8f98; border:1px solid #d5d9e0; border-radius:8px; padding:1px 6px; margin-left:8px; vertical-align:2px; }
+  header .note { font-size:12px; color:#8a8f98; margin-top:3px; line-height:1.5; }
+  .num { font-variant-numeric: tabular-nums; }
+  #stalebar { display:none; margin:8px 14px 0; background:#fff3cd; border:1px solid #e8c33d; color:#7a5b00;
+    border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; }
+  /* 指数细条 */
+  #idxstrip { display:flex; gap:6px; padding:8px 14px 0; flex-wrap:wrap; }
+  #idxstrip .idx { flex:1 1 70px; background:#fff; border:1px solid #e3e6eb; border-radius:8px; padding:5px 8px; cursor:pointer; }
+  #idxstrip .idx .inm { font-size:11px; color:#8a8f98; }
+  #idxstrip .idx .ipr { font-size:14px; font-weight:700; }
+  #idxstrip .idx .ipc { font-size:11px; font-weight:600; }
+  #idxstrip .idx.active { border-color:#2962ff; box-shadow:0 0 0 1px #2962ff inset; }
+  /* 每日格局面板 */
+  .panel { margin:10px 14px 0; background:#fff; border:1px solid #e3e6eb; border-radius:8px; padding:12px 14px; }
+  .panel .phead { cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .panel h2 { font-size:15px; font-weight:700; display:inline-block; }
+  .panel .chev { float:right; color:#8a8f98; font-size:13px; }
+  .panel .summary { font-size:12.5px; color:#555b63; margin-top:2px; }
+  .panel .asof { font-size:12px; color:#8a8f98; margin:4px 0 10px; }
+  .chartbox { margin-top:14px; border-top:1px dashed #e3e6eb; padding-top:10px; }
+  .chartbox .charttitle { font-size:13px; font-weight:700; color:#343a40; margin-bottom:8px; }
+  .chartbox img { width:100%; height:auto; display:block; }
+  .evowrap { position:relative; border:1px solid #e3e6eb; border-radius:6px; overflow:hidden; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+  .evowrap.folded { height:180px; }
+  .evofade { position:absolute; left:0; right:0; bottom:0; height:70px; background:linear-gradient(to bottom, rgba(255,255,255,0), rgba(255,255,255,.94)); display:none; }
+  .evowrap.folded .evofade { display:block; }
+  .evohint { position:absolute; left:0; right:0; bottom:0; padding:6px 0 8px; text-align:center; font-size:13px; font-weight:700; color:#1e7a34; display:none; }
+  .evowrap.folded .evohint { display:block; }
+  .evowrap.open .evohint { display:block; background:rgba(255,255,255,.88); color:#495057; }
+  .chartbox .evonone { font-size:13px; color:#8a8f98; padding:18px 0 8px; text-align:center; }
+  .panel .tone { font-size:13px; line-height:1.6; margin-bottom:10px; }
+  .cards { display:flex; flex-wrap:wrap; gap:8px; }
+  .card { flex:1 1 260px; border:1px solid #e3e6eb; border-radius:8px; padding:9px 11px; background:#fbfbfc; }
+  .card .role { font-size:12px; font-weight:700; letter-spacing:1px; margin-bottom:4px; }
+  .card.flag .role { color:#d42a1e; }
+  .card.drive .role { color:#b8860b; }
+  .card.next .role { color:#2962ff; }
+  .card.succession .role { color:#0f7b4c; }
+  .card .name { font-size:16px; font-weight:700; }
+  .card .name .code { font-size:12px; color:#8a8f98; font-weight:400; margin-left:4px; }
+  .card .desc { font-size:12.5px; line-height:1.65; margin-top:3px; color:#33373d; }
+  .panel .verify { margin-top:10px; font-size:12.5px; line-height:1.7; background:#f5f6f8; border-radius:6px; padding:8px 11px; }
+  .panel .verify b { color:#d42a1e; }
+  .panel .cmpbtn { margin-top:8px; border:1px solid #d5d9e0; background:#fff; border-radius:6px; padding:5px 12px; font-size:12px; cursor:pointer; min-height:32px; }
+  #cmpbox { display:none; margin-top:8px; font-size:12.5px; line-height:1.7; background:#fbfbfc; border:1px dashed #d5d9e0; border-radius:6px; padding:8px 11px; }
+  .histbar { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:12.5px; color:#555b63; }
+  .histbar select { border:1px solid #d5d9e0; border-radius:6px; padding:5px 8px; font-size:13px; min-height:32px; background:#fff; }
+  #datebtn { border:1px solid #d5d9e0; border-radius:6px; padding:5px 12px; font-size:13px; min-height:32px; background:#fff; cursor:pointer; font-weight:600; }
+  #calpop { display:none; margin-bottom:8px; background:#fff; border:1px solid #d5d9e0; border-radius:8px; padding:10px 12px; max-width:340px; }
+  #calpop .calhead { display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; font-weight:700; font-size:14px; }
+  #calpop .calhead button { border:1px solid #d5d9e0; background:#fff; border-radius:6px; width:32px; height:32px; cursor:pointer; font-size:15px; }
+  #calpop table { width:100%; border-collapse:collapse; text-align:center; }
+  #calpop th { font-size:11px; color:#8a8f98; padding:3px 0; font-weight:600; }
+  #calpop td { padding:2px 0; }
+  #calpop .day { display:inline-block; width:34px; height:34px; line-height:34px; border-radius:50%; font-size:13px; color:#c3c8cf; }
+  #calpop .day.has { color:#1a1d21; font-weight:700; background:#eef3ff; cursor:pointer; }
+  #calpop .day.sel { background:#2962ff; color:#fff; }
+  #calpop .day.today { box-shadow:inset 0 0 0 2px #d42a1e; }
+  #histbanner { display:none; margin-bottom:8px; background:#fff3cd; border:1px solid #e8c33d; color:#7a5b00; border-radius:6px; padding:7px 11px; font-size:13px; font-weight:700; }
+  #histbanner button { float:right; border:1px solid #e8c33d; background:#fff; color:#7a5b00; border-radius:6px; padding:2px 10px; font-size:12px; font-weight:700; cursor:pointer; min-height:28px; }
+  /* 总览表 */
+  .bar { padding:8px 14px 0; }
+  .bar .label { font-size:12px; color:#8a8f98; margin:6px 0 4px; }
+  #overview { background:#fff; border:1px solid #e3e6eb; border-radius:8px; overflow:hidden; }
+  #overview .orow { display:flex; align-items:center; gap:8px; padding:8px 10px; border-top:1px solid #f0f1f4; cursor:pointer; min-height:44px; }
+  #overview .orow:first-child { border-top:none; }
+  #overview .orow.active { background:#eef3ff; }
+  #overview .onm { font-size:14px; font-weight:600; white-space:nowrap; }
+  #overview .orl { font-size:11px; color:#b8860b; font-weight:600; white-space:nowrap; }
+  #overview .opr { font-size:15px; font-weight:700; margin-left:auto; }
+  #overview .opc { font-size:13px; font-weight:600; min-width:64px; text-align:right; }
+  #overview .oamt { font-size:11px; color:#8a8f98; min-width:52px; text-align:right; }
+  .badge { font-size:11px; font-weight:700; border-radius:4px; padding:2px 6px; white-space:nowrap; }
+  .badge.sealed_up { background:#d42a1e; color:#fff; }
+  .badge.broken_up { background:#e8a33d; color:#fff; }
+  .badge.near_up { background:#fdeceb; color:#d42a1e; border:1px solid #d42a1e; }
+  .badge.sealed_down { background:#1a9e54; color:#fff; }
+  .badge.broken_down { background:#7fb069; color:#fff; }
+  .badge.near_down { background:#e9f7ef; color:#1a9e54; border:1px solid #1a9e54; }
+  .tmpchips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+  .tmpchips .chip { border:1px solid #d5d9e0; background:#fff; border-radius:16px; padding:5px 6px 5px 12px; font-size:13px; cursor:pointer; min-height:32px; }
+  .tmpchips .chip.active { background:#2962ff; border-color:#2962ff; color:#fff; }
+  .tmpchips .chip .x { margin-left:6px; color:#c0392b; font-weight:700; padding:2px 6px; }
+  #lookup { display:flex; gap:6px; margin-top:8px; }
+  #lookup input { flex:1; border:1px solid #d5d9e0; border-radius:6px; padding:8px 10px; font-size:14px; min-height:40px; }
+  #lookup button { border:1px solid #2962ff; background:#2962ff; color:#fff; border-radius:6px; padding:8px 16px; font-size:14px; cursor:pointer; min-height:40px; }
+  /* 图表卡 */
+  #chart-wrap { margin:10px 14px 0; background:#fff; border:1px solid #e3e6eb; border-radius:8px; overflow:hidden; }
+  #qinfo { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; padding:10px 12px 2px; }
+  #qinfo.syncing { opacity:.55; }
+  #qinfo .nm { font-size:16px; font-weight:700; }
+  #qinfo .cd { font-size:12px; color:#8a8f98; }
+  #qinfo .pr { font-size:22px; font-weight:700; }
+  #qinfo .pc { font-size:14px; font-weight:600; }
+  #qinfo .dt { font-size:12px; color:#555b63; }
+  #qinfo .up { font-size:12px; color:#8a8f98; margin-left:auto; }
+  #qinfo .sub { flex-basis:100%; font-size:12px; color:#555b63; }
+  .phase { font-size:11px; font-weight:700; border-radius:9px; padding:2px 8px; background:#eef3ff; color:#2962ff; white-space:nowrap; }
+  .phase.warn { background:#fff3cd; color:#7a5b00; }
+  .phase.closed { background:#f0f1f4; color:#8a8f98; }
+  .up2 { color:#d42a1e; } .dn2 { color:#1a9e54; }
+  #tabs { display:flex; gap:6px; padding:6px 12px 0; align-items:center; }
+  #tabs button {
+    border:1px solid #d5d9e0; background:#fff; color:#1a1d21; border-radius:6px;
+    padding:4px 14px; font-size:13px; cursor:pointer; min-height:36px;
+  }
+  #tabs button.active { background:#1a1d21; border-color:#1a1d21; color:#fff; }
+  #refreshbtn { margin-left:auto; border:1px solid #d5d9e0; background:#fff; border-radius:6px; padding:4px 12px; font-size:13px; cursor:pointer; min-height:36px; display:none; }
+  #readout { padding:4px 12px 0; font-size:12px; color:#33373d; min-height:17px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #zoombar { padding:0 12px; }
+  #zoombar button {
+    border:1px solid #d5d9e0; background:#fff; color:#1a1d21; border-radius:6px;
+    padding:4px 10px; font-size:12px; cursor:pointer; min-height:32px;
+  }
+  #chart-box { height:62vh; min-height:400px; position:relative; }
+  #chart { width:100%; height:100%; display:block; touch-action:pan-y; }
+  #popchart { width:100%; height:100%; display:block; }
+  #cstatus { padding:4px 12px 10px; font-size:12px; color:#8a8f98; min-height:16px; }
+  footer { padding:10px 14px 16px; font-size:12px; color:#8a8f98; line-height:1.6; }
+  @media (max-width: 768px) {
+    #chart-box { height:52vh; min-height:340px; }
+    .panel .pbody.collapsed { display:none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>啃鸭头个人看盘看板</h1><span class="src" id="srcind">数据源 —</span>
+  <div class="note">GitHub 静态快照：每日格局按收盘终判更新；实时行情、分时、五日、日K、查股不可用。</div>
+</header>
+<div style="margin:10px 14px 0;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 12px;font-size:13px;color:#7a5b00;">GitHub 静态快照 · 数据截至当日收盘终判 · 实时行情、分时、五日、日K、查股不可用</div>
+
+<div id="stalebar"></div>
+
+<div id="idxstrip"></div>
+
+<section class="panel" id="daily-panel">
+  <div class="phead" id="phead">
+    <h2 id="ptitle">今日格局</h2><span class="chev" id="pchev">收起 ▾</span>
+    <div class="summary" id="psummary"></div>
+  </div>
+  <div class="pbody" id="pbody">
+    <div id="histbanner"></div>
+    <div class="histbar"><span>格局日期</span><button id="datebtn" type="button">—</button></div>
+    <div id="calpop"></div>
+    <div class="asof" id="pasof"></div>
+    <div class="tone" id="ptone"></div>
+    <div class="cards" id="pcards"></div>
+    <div class="verify" id="pverify"></div>
+    <button class="cmpbtn" id="cmpbtn">对比上一交易日预案</button>
+    <div id="cmpbox"></div>
+    <div class="chartbox">
+      <div class="charttitle">当日演化图（公开版）</div>
+      <div id="evo-wrap" class="evowrap folded" style="display:none">
+        <img id="evo-img" alt="当日演化图">
+        <div class="evofade"></div>
+        <div class="evohint" id="evo-hint">演化图 · 点击展开</div>
+      </div>
+      <div id="evo-none" class="evonone">该日无演化图存档</div>
+    </div>
+  </div>
+</section>
+
+<div class="bar">
+  <div class="label">今日核心 · 一屏总览（收盘价快照）</div>
+  <div id="overview"></div>
+  <div class="tmpchips" id="tmpchips"></div>
+  <div id="lookup" style="display:none">
+    <input id="lookup-in" inputmode="numeric" maxlength="6" placeholder="临时查股：输入 6 位代码">
+    <button id="lookup-btn">查一只</button>
+  </div>
+</div>
+
+<div id="chart-wrap" style="display:none">
+  <div id="qinfo"><span class="nm">—</span></div>
+  <div id="tabs">
+    <button data-tab="minute">分时</button>
+    <button data-tab="minute5" class="active">五日</button>
+    <button data-tab="day">日K</button>
+    <button id="refreshbtn">手动刷新</button>
+  </div>
+  <div id="readout"></div>
+  <div id="zoombar" style="display:none;gap:6px;flex-wrap:wrap;margin:6px 0 2px;">
+    <button data-z="20">近20</button>
+    <button data-z="60">近60</button>
+    <button data-z="120">近120</button>
+    <button data-z="0">全部</button>
+    <button data-z="out">－ 放大范围</button>
+    <button data-z="in">＋ 缩小范围</button>
+    <button data-z="left">◀ 往前</button>
+    <button data-z="right">往后 ▶</button>
+  </div>
+  <div id="chart-box"><canvas id="chart"></canvas><button id="kbtn" type="button" style="display:none;position:absolute;left:50%;bottom:10px;transform:translateX(-50%);z-index:5;background:#2b7de9;color:#fff;border:none;border-radius:16px;padding:6px 16px;font-size:13px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25);">分时 &gt;</button></div>
+  <div id="cstatus">加载中…</div>
+</div>
+
+<div id="popwrap" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:center;justify-content:center;">
+  <div id="popbox" style="background:#fff;width:min(94vw,760px);border-radius:10px;padding:12px 14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <b id="poptitle">分时</b><button id="popclose" type="button" style="border:1px solid #dfe3e8;background:#fff;border-radius:6px;padding:2px 10px;cursor:pointer;">✕</button>
+    </div>
+    <div id="popread" style="min-height:18px;font-size:12px;color:#5a6068;"></div>
+    <div id="pop-chart-box" style="height:300px;width:100%;"><canvas id="popchart"></canvas></div>
+    <div id="popstatus" style="color:#8a8f98;font-size:12px;margin-top:4px;"></div>
+  </div>
+</div>
+
+<footer>
+  每日格局取自当日收盘终判（带队/带动 v2.0 标准），只记事实与结构。图表数据来自自建行情服务（腾讯主源 / 东方财富备源自动切换），盘中为实时快照。
+</footer>
+
+<script>
+  var IDX = [
+    { code: "000001", name: "上证指数" }, { code: "399001", name: "深证成指" },
+    { code: "399006", name: "创业板指" }, { code: "000688", name: "科创50" }
+  ];
+  var FALLBACK_DAILY = {
+    date: "2026-12-08", title: "今日格局 · 12月8日（周二）",
+    asof: "daily.json 暂不可达，显示内置首版（结转自 2026-12-07 收盘终判）",
+    tone: "", verify: "",
+    cards: [{ cls: "flag", role: "旗手 · 带队股", name: "格尔软件", code: "603232", desc: "" }],
+    watchlist: [
+      { code: "603232", name: "格尔软件", role: "旗手" },
+      { code: "000536", name: "华映科技", role: "候选" },
+      { code: "601579", name: "会稽山", role: "带动点火" },
+      { code: "600519", name: "贵州茅台", role: "中军" },
+      { code: "000158", name: "常山北明", role: "昨日旗手" }
+    ]
+  };
+  var BADGE_TXT = { sealed_up: "封板", broken_up: "炸板", near_up: "逼近涨停",
+                    sealed_down: "跌停", broken_down: "曾跌停", near_down: "逼近跌停" };
+  var daily = null, watchlist = [], temps = [];
+  try { temps = JSON.parse(localStorage.getItem("kb_temp") || "[]"); } catch (e) { temps = []; }
+  var cur = { code: "603232", name: "格尔软件", tab: "minute5" };
+  var quotesMap = {}, lastMinute = null, lastKline = null, klineTs = 0;
+  var lastMinute5 = null, minute5Ts = 0;
+  var selBarDate = null;
+  /* 集合竞价参考价：后端 09:15–09:25 采集 18 只名单股并落盘（/api/auction，保留 60 天），页面晚打开也能取回；名单外的股仍靠页面开着时实时攒 */
+  var auctionPts = {};
+  function auctionKey() { return cur.code + "@" + todayStr(); }
+  function getAuction() { var k = auctionKey(); if (!auctionPts[k]) auctionPts[k] = { pts: [] }; return auctionPts[k]; }
+  function collectAuctionTick(q) {
+    if (!q || q.index || q.price == null || !q.call_auction || !q.time) return;
+    var hh = +q.time.slice(0, 2), mm = +q.time.slice(3, 5), ss = +q.time.slice(6, 8);
+    var tm = (hh * 60 + mm + ss / 60) - 555; /* 09:15 起的分钟数 */
+    if (tm < 0 || tm > 10.5) return;
+    var a = getAuction(), last = a.pts[a.pts.length - 1];
+    if (last && last.t === q.time) return;
+    a.pts.push({ t: q.time, tm: tm, p: q.price });
+    if (a.pts.length > 120) a.pts.splice(0, a.pts.length - 120);
+  }
+  /* 后端攒的竞价点：每股每天只取一次，并进本地竞价序列（按时间去重排序） */
+  var auctionLoaded = {};
+  function toAuctionPts(points) {
+    var out = [];
+    (points || []).forEach(function (p) {
+      if (!p || !p.t || p.p == null) return;
+      var hh = +p.t.slice(0, 2), mm = +p.t.slice(3, 5), ss = +p.t.slice(6, 8);
+      var tm = (hh * 60 + mm + ss / 60) - 555;
+      if (tm < 0 || tm > 10.5) return;
+      out.push({ t: p.t, tm: tm, p: p.p });
+    });
+    out.sort(function (x, y) { return x.tm - y.tm; });
+    return out;
+  }
+  function loadBackendAuction(code, done) {
+    var k = code + "@" + todayStr();
+    if (auctionLoaded[k]) { done(); return; }
+    auctionLoaded[k] = true;
+    fetchJSON("/api/auction?code=" + code).then(function (d) {
+      var a = getAuction(), seen = {};
+      a.pts.forEach(function (p) { seen[p.t] = true; });
+      toAuctionPts(d.points).forEach(function (p) {
+        if (seen[p.t]) return;
+        seen[p.t] = true;
+        a.pts.push(p);
+      });
+      a.pts.sort(function (x, y) { return x.tm - y.tm; });
+      done();
+    }).catch(function () { done(); });
+  }
+  var dv = { count: 60, back: 0 };
+  var abortCtrl = null, pollTimer = null, lastOkTs = 0, geom = null, cross = null;
+
+  function $(s) { return document.querySelector(s); }
+  function fmtAmt(a) {
+    if (a == null) return "—";
+    if (a >= 10000) return (a / 10000).toFixed(2) + "亿";
+    return a.toFixed(0) + "万";
+  }
+  function cls(v) { return v == null ? "" : (v >= 0 ? "up2" : "dn2"); }
+  function sgn(v, d) { return v == null ? "—" : (v >= 0 ? "+" : "") + v.toFixed(d == null ? 2 : d); }
+  function setStatus(t) { $("#cstatus").textContent = t; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function todayStr() { var d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function nowMin() { var d = new Date(); return d.getHours() * 60 + d.getMinutes(); }
+  function isTradingWindow() { var m = nowMin(); return (m >= 555 && m <= 691) || (m >= 779 && m <= 901); }
+  function isIndex(code) { return IDX.some(function (x) { return x.code === code; }); }
+  function levelsOf(code) {
+    var w = watchlist.concat(temps).filter(function (x) { return x.code === code; })[0];
+    return (w && w.levels) || [];
+  }
+
+  /* ---------------- 时段与状态 ---------------- */
+  function phaseOf(q) {
+    if (!q) return { t: "", cls: "closed" };
+    if (q.suspended) return { t: "停牌", cls: "warn" };
+    if (!q.ts) return { t: "", cls: "closed" };
+    var dstr = q.ts.slice(0, 4) + "-" + q.ts.slice(4, 6) + "-" + q.ts.slice(6, 8);
+    if (dstr < todayStr()) return { t: "已收盘", cls: "closed" };
+    var m = parseInt(q.ts.slice(8, 10), 10) * 60 + parseInt(q.ts.slice(10, 12), 10);
+    if (m < 555) return { t: "盘前", cls: "closed" };
+    if (m < 560) return { t: "集合竞价 · 可撤单", cls: "" };
+    if (m < 565) return { t: "集合竞价 · 不可撤单", cls: "" };
+    if (m < 570) return { t: "集合竞价 · 已撮合", cls: "" };
+    if (m <= 690) return { t: "盘中交易", cls: "" };
+    if (m < 780) return { t: "午间休市", cls: "closed" };
+    if (m <= 900) return { t: "盘中交易", cls: "" };
+    return { t: "已收盘", cls: "closed" };
+  }
+  function isAuction(q) { var p = phaseOf(q).t; return p.indexOf("集合竞价") === 0; }
+  function quoteLagSec(q) {
+    if (!q || !q.ts) return null;
+    var t = q.ts;
+    var dt = new Date(+t.slice(0, 4), +t.slice(4, 6) - 1, +t.slice(6, 8), +t.slice(8, 10), +t.slice(10, 12), +t.slice(12, 14));
+    return (Date.now() - dt.getTime()) / 1000;
+  }
+  function isStaleQuote(q) {
+    if (!q) return false;
+    if (q.stale) return true;
+    var ph = phaseOf(q).t;
+    if (ph === "盘中交易") { var lag = quoteLagSec(q); if (lag != null && lag > 60) return true; }
+    return false;
+  }
+
+  /* ---------------- daily.json 面板 ---------------- */
+  function renderDaily(d) {
+    daily = d;
+    watchlist = d.watchlist || [];
+    $("#ptitle").textContent = d.title || "今日格局";
+    $("#pasof").textContent = d.asof || "";
+    $("#ptone").textContent = d.tone || "";
+    $("#pcards").innerHTML = (d.cards || []).map(function (c) {
+      return '<div class="card ' + esc(c.cls || "") + '"><div class="role">' + esc(c.role) + '</div>' +
+        '<div class="name">' + esc(c.name) + '<span class="code">' + esc(c.code || "") + '</span></div>' +
+        '<div class="desc">' + esc(c.desc) + '</div></div>';
+    }).join("");
+    $("#pverify").innerHTML = d.verify ? "<b>明日验证：</b>" + esc(d.verify.replace(/^明日验证：/, "")) : "";
+    var flag = (d.cards || [])[0];
+    $("#psummary").textContent = flag ? ("今日格局 · " + flag.role.split(" ")[0] + "：" + flag.name + "（点开看全文）") : "";
+    buildOverview(); renderTemps(); buildIdxStrip();
+    var want = localStorage.getItem("kb_panel");
+    var collapsed = want != null ? want === "0" : (window.innerWidth < 768 && isTradingWindow());
+    setPanel(!collapsed);
+    if (!watchlist.some(function (w) { return w.code === cur.code; }) && !isIndex(cur.code) && watchlist.length) {
+      cur.code = watchlist[0].code; cur.name = watchlist[0].name;
+    }
+  }
+  function setPanel(open) {
+    $("#pbody").classList.toggle("collapsed", !open);
+    $("#pchev").textContent = open ? "收起 ▾" : "展开 ▸";
+    $("#psummary").style.display = open ? "none" : "block";
+    localStorage.setItem("kb_panel", open ? "1" : "0");
+  }
+  $("#phead").addEventListener("click", function () {
+    setPanel($("#pbody").classList.contains("collapsed"));
+  });
+  $("#cmpbtn").addEventListener("click", function () {
+    var box = $("#cmpbox");
+    if (box.style.display === "block") { box.style.display = "none"; return; }
+    if (!daily || !daily.date) { box.textContent = "暂无归档"; box.style.display = "block"; return; }
+    // 上一交易日 = 归档索引里早于当日的最晚一天（跳过周末/节假日），索引无更早日期时才回退到日历减一天
+    var prev = null;
+    var dates = availDates().slice().sort().reverse();
+    for (var i = 0; i < dates.length; i++) { if (dates[i] < daily.date) { prev = dates[i]; break; } }
+    if (!prev) {
+      var dt = new Date(daily.date.replace(/-/g, "/"));
+      dt.setDate(dt.getDate() - 1);
+      prev = dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
+    }
+    var prevKey = prev.replace(/-/g, "");
+    fetch("/daily-" + prevKey + ".json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("none");
+      return r.json();
+    }).then(function (pd) {
+      box.innerHTML = "<b>上一交易日预案（" + esc(pd.title || prev) + "）</b><br>验证点：" + esc(pd.verify || "—") +
+        "<br>旗手：" + esc(((pd.cards || [])[0] || {}).name || "—");
+      box.style.display = "block";
+    }).catch(function () {
+      box.textContent = "暂无上一交易日归档（daily-" + prevKey + ".json）";
+      box.style.display = "block";
+    });
+  });
+  /* ---------------- 多日历史切换 ---------------- */
+  var todayDaily = null, dateIndex = [];
+  var calCursor = null;
+  function availDates() {
+    var dates = dateIndex.slice();
+    if (todayDaily && todayDaily.date && dates.indexOf(todayDaily.date) < 0) dates.unshift(todayDaily.date);
+    return dates;
+  }
+  function buildDateSel() {
+    var btn = $("#datebtn");
+    if (btn) btn.textContent = (daily && daily.date ? daily.date : "—") +
+      (todayDaily && daily && daily.date === todayDaily.date ? "（今日）" : "") + " ▾";
+    if ($("#calpop").style.display === "block") renderCal();
+  }
+  function renderCal() {
+    var pop = $("#calpop");
+    var avail = {};
+    availDates().forEach(function (ds) { avail[ds] = 1; });
+    var base = calCursor || (daily && daily.date) || (todayDaily && todayDaily.date);
+    if (!base) { pop.innerHTML = "暂无归档"; return; }
+    var y = +base.slice(0, 4), m = +base.slice(5, 7) - 1;
+    var first = new Date(y, m, 1), startDow = (first.getDay() + 6) % 7;
+    var daysIn = new Date(y, m + 1, 0).getDate();
+    var html = '<div class="calhead"><button id="calprev" type="button">‹</button><span>' +
+      y + "年" + (m + 1) + '月</span><button id="calnext" type="button">›</button></div><table><tr>' +
+      ["一","二","三","四","五","六","日"].map(function (d) { return "<th>" + d + "</th>"; }).join("") + "</tr>";
+    var cell = 0;
+    html += "<tr>";
+    for (var i = 0; i < startDow; i++) { html += "<td></td>"; cell++; }
+    for (var d = 1; d <= daysIn; d++) {
+      var ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+      var cls = "day" + (avail[ds] ? " has" : "") +
+        (daily && ds === daily.date ? " sel" : "") +
+        (todayDaily && ds === todayDaily.date ? " today" : "");
+      html += '<td><span class="' + cls + '"' + (avail[ds] ? ' data-ds="' + ds + '"' : "") + ">" + d + "</span></td>";
+      cell++;
+      if (cell % 7 === 0 && d < daysIn) html += "</tr><tr>";
+    }
+    html += "</tr></table>";
+    pop.innerHTML = html;
+    $("#calprev").addEventListener("click", function () {
+      calCursor = (m === 0 ? (y - 1) + "-12" : y + "-" + String(m).padStart(2, "0")) + "-01"; renderCal();
+    });
+    $("#calnext").addEventListener("click", function () {
+      calCursor = (m === 11 ? (y + 1) + "-01" : y + "-" + String(m + 2).padStart(2, "0")) + "-01"; renderCal();
+    });
+    pop.querySelectorAll(".day.has").forEach(function (el) {
+      el.addEventListener("click", function () { pickDate(el.getAttribute("data-ds")); });
+    });
+  }
+  function pickDate(ds) {
+    $("#calpop").style.display = "none";
+    if (!ds || (daily && ds === daily.date)) return;
+    if (todayDaily && ds === todayDaily.date) { showDaily(todayDaily); return; }
+    fetch("/daily-" + ds.replace(/-/g, "") + ".json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("none");
+      return r.json();
+    }).then(showDaily).catch(function () { buildDateSel(); });
+  }
+  function setEvoFold() {
+    var w = $("#evo-wrap"), h = $("#evo-hint");
+    if (!w) return;
+    w.classList.add("folded");
+    w.classList.remove("open");
+    if (h) h.textContent = "演化图 · 点击展开";
+  }
+  function showChart(ds) {
+    var wrap = $("#evo-wrap"), img = $("#evo-img"), none = $("#evo-none");
+    if (!wrap || !img || !none) return;
+    setEvoFold();
+    if (!ds) { wrap.style.display = "none"; none.style.display = ""; return; }
+    img.onload = function () { wrap.style.display = ""; none.style.display = "none"; };
+    img.onerror = function () { wrap.style.display = "none"; none.style.display = ""; };
+    img.src = "/charts/chart-" + ds.replace(/-/g, "") + ".webp";
+  }
+  function showDaily(d) {
+    renderDaily(d);
+    showChart(d && d.date);
+    var bn = $("#histbanner");
+    var isHist = !!(todayDaily && d && d.date && todayDaily.date && d.date !== todayDaily.date);
+    if (isHist) {
+      bn.innerHTML = "历史归档 · " + esc(d.date) + '<button id="backtoday" type="button">返回今日</button>';
+      bn.style.display = "block";
+      $("#backtoday").addEventListener("click", function () { showDaily(todayDaily); });
+    } else {
+      bn.style.display = "none";
+      bn.innerHTML = "";
+    }
+    buildDateSel();
+  }
+  function fetchIndex(tries) {
+    fetch("/daily-index.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("bad");
+      return r.json();
+    }).then(function (arr) { if (Array.isArray(arr) && arr.length) { dateIndex = arr; buildDateSel(); } })
+      .catch(function () { if (tries > 1) setTimeout(function () { fetchIndex(tries - 1); }, 1600); });
+  }
+  function loadDaily() {
+    fetch("/daily.json", { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("bad");
+      return r.json();
+    }).then(function (d) { todayDaily = d; showDaily(d); })
+      .catch(function () { todayDaily = FALLBACK_DAILY; showDaily(FALLBACK_DAILY); });
+    fetchIndex(6);
+  }
+  $("#datebtn").addEventListener("click", function () {
+    var pop = $("#calpop");
+    if (pop.style.display === "block") { pop.style.display = "none"; return; }
+    calCursor = (daily && daily.date) || null;
+    pop.style.display = "block";
+    renderCal();
+    if (!dateIndex.length) fetchIndex(6);
+  });
+  $("#evo-wrap").addEventListener("click", function () {
+    var open = this.classList.toggle("open");
+    this.classList.toggle("folded", !open);
+    var h = $("#evo-hint");
+    if (h) h.textContent = open ? "点击收起" : "演化图 · 点击展开";
+  });
+
+  /* ---------------- 总览与指数条 ---------------- */
+  function allRows() { return watchlist.concat(temps); }
+  function buildIdxStrip() {
+    $("#idxstrip").innerHTML = IDX.map(function (x) {
+      return '<div class="idx' + (cur.code === x.code ? " active" : "") + '" data-code="' + x.code + '">' +
+        '<div class="inm">' + x.name + '</div><div class="ipr num">—</div><div class="ipc num"></div></div>';
+    }).join("");
+    document.querySelectorAll("#idxstrip .idx").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var c = el.getAttribute("data-code");
+        var nm = IDX.filter(function (x) { return x.code === c; })[0].name;
+        select(c, nm);
+      });
+    });
+  }
+  function buildOverview() {
+    $("#overview").innerHTML = allRows().map(function (w) {
+      return '<div class="orow' + (cur.code === w.code ? " active" : "") + '" data-code="' + w.code + '">' +
+        '<span class="onm">' + esc(w.name) + '</span><span class="orl">' + esc(w.role || "") + '</span>' +
+        '<span class="opr num">—</span><span class="opc num"></span><span class="oamt num"></span><span class="obdg"></span></div>';
+    }).join("");
+    document.querySelectorAll("#overview .orow").forEach(function (el) {
+      el.addEventListener("click", function () {
+        var c = el.getAttribute("data-code");
+        var w = allRows().filter(function (x) { return x.code === c; })[0];
+        select(c, (quotesMap[c] && quotesMap[c].name) || w.name);
+      });
+    });
+  }
+  function renderTemps() {
+    $("#tmpchips").innerHTML = temps.map(function (t) {
+      return '<span class="chip' + (cur.code === t.code ? " active" : "") + '" data-code="' + t.code + '">' +
+        esc(t.name || t.code) + ' · 临时<span class="x" data-del="' + t.code + '">×</span></span>';
+    }).join("");
+    document.querySelectorAll("#tmpchips .chip").forEach(function (el) {
+      el.addEventListener("click", function (e) {
+        var del = e.target.getAttribute("data-del");
+        if (del) {
+          temps = temps.filter(function (x) { return x.code !== del; });
+          localStorage.setItem("kb_temp", JSON.stringify(temps));
+          renderTemps(); buildOverview(); refreshQuotes();
+          e.stopPropagation(); return;
+        }
+        var c = el.getAttribute("data-code");
+        select(c, (quotesMap[c] && quotesMap[c].name) || c);
+      });
+    });
+  }
+  $("#lookup-btn").addEventListener("click", function () {
+    var v = $("#lookup-in").value.trim();
+    if (!/^\d{6}$/.test(v)) { setStatus("请输入 6 位代码"); return; }
+    if (allRows().some(function (x) { return x.code === v; }) || isIndex(v)) { select(v, (quotesMap[v] || {}).name || v); return; }
+    fetch("/api/quote?code=" + v).then(function (r) { return r.json(); }).then(function (q) {
+      if (q.error || q.price == null && !q.last_close) { setStatus("查不到这只股票"); return; }
+      temps.push({ code: v, name: q.name || v, role: "临时" });
+      localStorage.setItem("kb_temp", JSON.stringify(temps));
+      quotesMap[v] = q;
+      renderTemps(); buildOverview(); select(v, q.name || v);
+      $("#lookup-in").value = "";
+    }).catch(function () { setStatus("查询失败"); });
+  });
+
+  function updateOverview() {
+    IDX.forEach(function (x) {
+      var q = quotesMap[x.code], el = document.querySelector('#idxstrip .idx[data-code="' + x.code + '"]');
+      if (!el || !q) return;
+      el.querySelector(".ipr").textContent = q.price == null ? "—" : q.price.toFixed(2);
+      el.querySelector(".ipr").className = "ipr num " + cls(q.pct);
+      var ipc = el.querySelector(".ipc");
+      ipc.textContent = q.pct == null ? "" : sgn(q.pct) + "%";
+      ipc.className = "ipc num " + cls(q.pct);
+    });
+    document.querySelectorAll("#overview .orow").forEach(function (el) {
+      var c = el.getAttribute("data-code"), q = quotesMap[c];
+      el.classList.toggle("active", cur.code === c);
+      if (!q) return;
+      var pr = el.querySelector(".opr"), pc = el.querySelector(".opc"), am = el.querySelector(".oamt"), bd = el.querySelector(".obdg");
+      pr.textContent = q.price == null ? "—" : q.price.toFixed(2);
+      pr.className = "opr num " + cls(q.pct);
+      pc.textContent = q.pct == null ? "" : sgn(q.pct) + "%";
+      pc.className = "opc num " + cls(q.pct);
+      am.textContent = fmtAmt(q.amount);
+      bd.innerHTML = q.board_status ? '<span class="badge ' + q.board_status + '">' + BADGE_TXT[q.board_status] + "</span>" : "";
+    });
+    var anyStale = Object.keys(quotesMap).some(function (k) { return isStaleQuote(quotesMap[k]); });
+    var sb = $("#stalebar");
+    if (anyStale) {
+      var q0 = quotesMap[cur.code];
+      sb.textContent = "⚠ 行情停滞，最后更新 " + ((q0 && q0.time) || "—") + "，正在重试…";
+      sb.style.display = "block";
+    } else sb.style.display = "none";
+    var srcs = {};
+    Object.keys(quotesMap).forEach(function (k) { if (quotesMap[k].source) srcs[quotesMap[k].source] = 1; });
+    $("#srcind").textContent = "数据源 " + (srcs.eastmoney ? "东方财富（备源）" : srcs.tencent ? "腾讯" : "—");
+  }
+
+  /* ---------------- 报价行 ---------------- */
+  function renderQuote(q) {
+    if (!q) return;
+    if (q.suspended && q.price === 0 && q.last_close != null) q = Object.assign({}, q, { price: q.last_close });
+    var pct = q.pct, chg = (q.price != null && q.last_close != null) ? q.price - q.last_close : null;
+    var ph = phaseOf(q);
+    var lagWarn = isStaleQuote(q);
+    var html =
+      '<span class="nm">' + esc(q.name || cur.name) + '</span><span class="cd">' + cur.code + '</span>' +
+      '<span class="phase ' + (lagWarn ? "warn" : ph.cls) + '">' + (lagWarn ? "数据停滞" : ph.t) + '</span>' +
+      '<span class="pr num ' + cls(pct) + '">' + (q.price == null ? "—" : q.price.toFixed(2)) + '</span>' +
+      '<span class="pc num ' + cls(pct) + '">' + sgn(chg) + '  ' + (pct == null ? "" : sgn(pct) + "%") + '</span>' +
+      '<span class="dt num">开 ' + (q.open == null ? "—" : q.open.toFixed(2)) + ' ｜ 高 ' + (q.high == null ? "—" : q.high.toFixed(2)) +
+      ' ｜ 低 ' + (q.low == null ? "—" : q.low.toFixed(2)) + ' ｜ 额 ' + fmtAmt(q.amount) + '</span>' +
+      '<span class="up num">更新 ' + (q.time || "—") + (q.stale ? "（兜底快照）" : "") + '</span>';
+    var sub = [];
+    if (q.turnover != null) sub.push("换手 " + q.turnover.toFixed(2) + "%");
+    if (q.vol_ratio != null) sub.push("量比 " + q.vol_ratio.toFixed(2));
+    if (q.avg_price != null) sub.push("均价 " + q.avg_price.toFixed(2));
+    if (q.board_status === "sealed_up" && q.seal_amount != null) sub.push("封单 " + fmtAmt(q.seal_amount));
+    if (q.limit_up != null) sub.push("涨停 " + q.limit_up.toFixed(2));
+    if (q.limit_down != null) sub.push("跌停 " + q.limit_down.toFixed(2));
+    if (isAuction(q)) {
+      sub.push("竞价参考价 " + (q.price == null ? "—" : q.price.toFixed(2)) +
+        " ｜ 委买 " + (q.bid1_vol == null ? "—" : q.bid1_vol + " 手") +
+        " ｜ 委卖 " + (q.ask1_vol == null ? "—" : q.ask1_vol + " 手"));
+    }
+    if (sub.length) html += '<span class="sub num">' + sub.join(" ｜ ") + '</span>';
+    $("#qinfo").innerHTML = html;
+  }
+
+  /* ---------------- 图表 ---------------- */
+  function setupCanvas(boxSel, cvSel) {
+    var box = $(boxSel || "#chart-box"), cv = $(cvSel || "#chart"), dpr = window.devicePixelRatio || 1;
+    var w = box.clientWidth, h = box.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext("2d");
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    return { ctx: ctx, w: w, h: h };
+  }
+  function drawLevels(ctx, X0, X1, Y, levels, color) {
+    if (!levels || !levels.length) return;
+    ctx.font = "11px sans-serif";
+    levels.forEach(function (lv) {
+      var y = Y(lv.price);
+      ctx.strokeStyle = color || "#b04fd6"; ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(X0, y); ctx.lineTo(X1, y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = color || "#b04fd6";
+      ctx.fillText((lv.label || "") + " " + lv.price, X0 + 4, y - 4);
+    });
+  }
+  function drawMinute(d, pop) {
+    var pts = d.points || [], pc = d.last_close;
+    var statusFn = pop ? function (t) { $("#popstatus").textContent = t; } : setStatus;
+    var apts = (pc != null) ? (pop ? popApts : getAuction().pts) : [];
+    if ((!pts.length && !apts.length) || pc == null) { statusFn("暂无分时数据"); if (!pop) geom = null; return; }
+    var s = setupCanvas(pop ? "#pop-chart-box" : "#chart-box", pop ? "#popchart" : "#chart"), ctx = s.ctx, W = s.w, H = s.h;
+    var padR = 46, padL = 6, padT = 10, volH = Math.round(H * 0.14), gap = 14;
+    var plotW = W - padL - padR, plotH = H - padT - volH - gap - 16;
+    var dev = pc * 0.004;
+    pts.forEach(function (p) { dev = Math.max(dev, Math.abs(p.p - pc), Math.abs((p.avg || p.p) - pc)); });
+    apts.forEach(function (a) { dev = Math.max(dev, Math.abs(a.p - pc)); });
+    dev *= 1.08;
+    /* 竞价段占固定 30 显示单位（仅攒到竞价点时留出，否则与原来完全一致）；连续分时 240 单位 */
+    var aucW = apts.length ? 30 : 0, tot = 240 + aucW;
+    function X(i) { return padL + plotW * ((aucW + i) / tot); }
+    function Xa(a) { return padL + plotW * ((a.tm / 10) * aucW / tot); }
+    function Y(v) { return padT + plotH * (0.5 - (v - pc) / (2 * dev)); }
+    ctx.font = "11px sans-serif";
+    [1, 0.5, 0].forEach(function (fr) {
+      var v = pc + dev * (fr * 2 - 1), y = Y(v);
+      ctx.strokeStyle = fr === 0.5 ? "#c9ced6" : "#eceef1";
+      ctx.setLineDash(fr === 0.5 ? [4, 4] : []);
+      ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = v >= pc ? "#d42a1e" : "#1a9e54";
+      ctx.fillText(v.toFixed(2), padL + plotW + 5, y + 4);
+      ctx.fillStyle = "#8a8f98";
+      ctx.fillText(((v / pc - 1) * 100).toFixed(2) + "%", padL + plotW + 5, y + 15);
+    });
+    ctx.fillStyle = "#8a8f98";
+    ctx.fillText("昨收 " + pc.toFixed(2), padL + 4, Y(pc) - 4);
+    drawLevels(ctx, padL, padL + plotW, Y, levelsOf(cur.code));
+    var vmax = 0; pts.forEach(function (p) { vmax = Math.max(vmax, p.v || 0); });
+    var volTop = padT + plotH + gap;
+    pts.forEach(function (p, i) {
+      var vh = vmax ? (p.v / vmax) * volH : 0;
+      ctx.fillStyle = (i === 0 || p.p >= pts[i - 1].p) ? "rgba(212,42,30,.55)" : "rgba(26,158,84,.55)";
+      ctx.fillRect(X(i) - 0.7, volTop + volH - vh, 1.4, vh);
+    });
+    ctx.strokeStyle = "#e8a33d"; ctx.lineWidth = 1.2; ctx.beginPath();
+    pts.forEach(function (p, i) { var x = X(i), y = Y(p.avg || p.p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+    ctx.strokeStyle = "#1c4fd6"; ctx.lineWidth = 1.4; ctx.beginPath();
+    pts.forEach(function (p, i) { var x = X(i), y = Y(p.p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke(); ctx.lineWidth = 1;
+    if (aucW) {
+      var inAuc = !pop && quotesMap[cur.code] && isAuction(quotesMap[cur.code]);
+      ctx.strokeStyle = "#1c4fd6"; ctx.lineWidth = 1.2; ctx.setLineDash([4, 3]); ctx.beginPath();
+      apts.forEach(function (a, i) { var x = Xa(a), y = Y(a.p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+      ctx.stroke(); ctx.setLineDash([]); ctx.lineWidth = 1;
+      ctx.strokeStyle = "#c8ccd2"; ctx.setLineDash([4, 4]); ctx.beginPath();
+      ctx.moveTo(X(0), padT); ctx.lineTo(X(0), padT + plotH); ctx.stroke(); ctx.setLineDash([]);
+      if (!inAuc) { ctx.fillStyle = "#8a8f98"; ctx.fillText("集合竞价", padL + 2, padT + 10); }
+    }
+    ctx.fillStyle = "#8a8f98";
+    [["09:30", 0], ["10:30", 60], ["11:30", 120], ["14:00", 180], ["15:00", 240]].forEach(function (t) {
+      ctx.fillText(t[0], Math.min(X(t[1]) - 12, W - 34), H - 3);
+    });
+    var q = quotesMap[cur.code];
+    if (!pop && q && isAuction(q)) {
+      ctx.fillStyle = "rgba(122,91,0,.9)"; ctx.font = "bold 14px sans-serif";
+      ctx.fillText("集合竞价进行中，虚线为 09:15–09:25 参考价，09:30 后接连续分时", padL + 10, padT + 22);
+      ctx.font = "11px sans-serif";
+    }
+    if (!pop) geom = { type: "minute", pts: pts, apts: apts, aucW: aucW, tot: tot, X: X, Y: Y, pc: pc, plotW: plotW, padL: padL };
+    statusFn("分时 · " + (d.source === "eastmoney" ? "东方财富" : d.source === "sina" ? "新浪" : "腾讯") + "数据 ｜ 蓝＝价格 橙＝均价 紫虚线＝验证位 ｜ 长按可读数");
+    if (!pop && cross) drawCross();
+  }
+  function drawMinute5(d) {
+    var days = (d.days || []).filter(function (dy) { return dy.points && dy.points.length; });
+    if (!days.length) { setStatus("暂无五日分时数据"); geom = null; return; }
+    var pts = [], bounds = [];
+    days.forEach(function (dy) {
+      bounds.push({ date: dy.date, pc: dy.prev_close, start: pts.length });
+      (dy.points || []).forEach(function (p) {
+        pts.push({ t: p.t, p: p.p, v: p.v, avg: p.avg, date: dy.date, pc: dy.prev_close });
+      });
+    });
+    bounds.push({ start: pts.length });
+    var s = setupCanvas(), ctx = s.ctx, W = s.w, H = s.h;
+    var padR = 46, padL = 6, padT = 10, volH = Math.round(H * 0.14), gap = 14;
+    var plotW = W - padL - padR, plotH = H - padT - volH - gap - 16;
+    var hi = -Infinity, lo = Infinity;
+    pts.forEach(function (p) { hi = Math.max(hi, p.p); lo = Math.min(lo, p.p); if (p.avg != null) { hi = Math.max(hi, p.avg); lo = Math.min(lo, p.avg); } });
+    var span = (hi - lo) || 1; hi += span * 0.08; lo -= span * 0.08; span = hi - lo;
+    var n = pts.length;
+    function X(i) { return padL + plotW * (i / Math.max(1, n - 1)); }
+    function Y(v) { return padT + plotH * (1 - (v - lo) / span); }
+    ctx.font = "11px sans-serif";
+    [0, 0.5, 1].forEach(function (fr) {
+      var v = lo + span * fr, y = Y(v);
+      ctx.strokeStyle = "#eceef1"; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillStyle = "#8a8f98"; ctx.fillText(v.toFixed(2), padL + plotW + 5, y + 4);
+    });
+    ctx.strokeStyle = "#d5d9de"; ctx.setLineDash([4, 4]);
+    bounds.slice(1, -1).forEach(function (b) {
+      var x = X(b.start);
+      ctx.beginPath(); ctx.moveTo(x, padT); ctx.lineTo(x, padT + plotH); ctx.stroke();
+    });
+    ctx.setLineDash([]);
+    var vmax = 0; pts.forEach(function (p) { vmax = Math.max(vmax, p.v || 0); });
+    var volTop = padT + plotH + gap;
+    pts.forEach(function (p, i) {
+      var vh = vmax ? (p.v / vmax) * volH : 0;
+      ctx.fillStyle = (i === 0 || p.p >= pts[i - 1].p) ? "rgba(212,42,30,.55)" : "rgba(26,158,84,.55)";
+      ctx.fillRect(X(i) - 0.7, volTop + volH - vh, 1.4, vh);
+    });
+    ctx.strokeStyle = "#e8a33d"; ctx.lineWidth = 1.2;
+    bounds.slice(0, -1).forEach(function (b, di) {
+      var end = bounds[di + 1].start, started = false;
+      ctx.beginPath();
+      for (var i = b.start; i < end; i++) {
+        if (pts[i].avg == null) continue;
+        var x = X(i), y = Y(pts[i].avg);
+        started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true;
+      }
+      ctx.stroke();
+    });
+    ctx.strokeStyle = "#1c4fd6"; ctx.lineWidth = 1.4;
+    bounds.slice(0, -1).forEach(function (b, di) {
+      var end = bounds[di + 1].start;
+      ctx.beginPath();
+      for (var i = b.start; i < end; i++) { var x = X(i), y = Y(pts[i].p); i === b.start ? ctx.moveTo(x, y) : ctx.lineTo(x, y); }
+      ctx.stroke();
+    });
+    ctx.lineWidth = 1;
+    ctx.fillStyle = "#8a8f98";
+    bounds.slice(0, -1).forEach(function (b, di) {
+      var end = bounds[di + 1].start, mid = (b.start + end - 1) / 2;
+      var last = pts[end - 1], pct = (b.pc != null && last) ? ((last.p / b.pc - 1) * 100) : null;
+      var label = b.date.slice(5) + (pct == null ? "" : " " + (pct >= 0 ? "+" : "") + pct.toFixed(2) + "%");
+      ctx.fillText(label, Math.max(padL, Math.min(X(mid) - 24, W - 64)), H - 3);
+    });
+    geom = { type: "minute5", pts: pts, bounds: bounds, X: X, Y: Y, plotW: plotW, padL: padL };
+    setStatus("五日分时 · 新浪 1 分钟线 ｜ 蓝＝价格 橙＝均价 ｜ 长按可读数 ｜ 点选日K，底部按钮看单日分时");
+    if (cross) drawCross();
+  }
+  function ma(bars, i, n) {
+    if (i < n - 1) return null;
+    var s = 0; for (var k = i - n + 1; k <= i; k++) s += bars[k].c;
+    return s / n;
+  }
+  function drawDay(d) {
+    var all = (d.bars || []).slice();
+    if (!all.length) { setStatus("暂无日K数据"); geom = null; return; }
+    // 当日实时根用最新快照合成/更新（拆频：日K低频拉取，最后一根前端实时维护）
+    var q = quotesMap[cur.code];
+    if (q && q.price != null && q.ts) {
+      var td = q.ts.slice(0, 4) + "-" + q.ts.slice(4, 6) + "-" + q.ts.slice(6, 8);
+      var live = { t: td, o: q.open, c: q.price, h: q.high, l: q.low, v: q.vol };
+      if (all[all.length - 1].t === td) all[all.length - 1] = live;
+      else if (all[all.length - 1].t < td && phaseOf(q).t !== "盘前") all.push(live);
+    }
+    var mas = {};
+    [5, 10, 20].forEach(function (n) { mas[n] = all.map(function (_, i) { return ma(all, i, n); }); });
+    dv.count = Math.max(10, Math.min(dv.count || 60, all.length));
+    dv.back = Math.max(0, Math.min(dv.back || 0, all.length - dv.count));
+    var end = all.length - dv.back, start = end - dv.count;
+    var bars = all.slice(start, end);
+    var s = setupCanvas(), ctx = s.ctx, W = s.w, H = s.h;
+    var padR = 46, padL = 6, padT = 12, volH = Math.round(H * 0.15), gap = 14;
+    var plotW = W - padL - padR, plotH = H - padT - volH - gap - 16;
+    var hi = -Infinity, lo = Infinity, vmax = 0;
+    bars.forEach(function (b) { hi = Math.max(hi, b.h); lo = Math.min(lo, b.l); vmax = Math.max(vmax, b.v); });
+    levelsOf(cur.code).forEach(function (lv) { hi = Math.max(hi, lv.price); lo = Math.min(lo, lv.price); });
+    var span = (hi - lo) || 1; hi += span * 0.06; lo -= span * 0.06; span = hi - lo;
+    function X(i) { return padL + plotW * ((i + 0.5) / bars.length); }
+    function Y(v) { return padT + plotH * (1 - (v - lo) / span); }
+    var bw = Math.max(1, Math.min(14, plotW / bars.length * 0.62));
+    ctx.font = "11px sans-serif";
+    [0, 0.5, 1].forEach(function (fr) {
+      var v = hi - span * fr, y = Y(v);
+      ctx.strokeStyle = "#eceef1"; ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(padL + plotW, y); ctx.stroke();
+      ctx.fillStyle = "#8a8f98"; ctx.fillText(v.toFixed(2), padL + plotW + 5, y + 4);
+    });
+    bars.forEach(function (b, i) {
+      var up = b.c >= b.o, col = up ? "#d42a1e" : "#1a9e54", x = X(i);
+      ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(x, Y(b.h)); ctx.lineTo(x, Y(b.l)); ctx.stroke();
+      ctx.fillStyle = col;
+      var y1 = Y(Math.max(b.o, b.c)), y2 = Y(Math.min(b.o, b.c));
+      ctx.fillRect(x - bw / 2, y1, bw, Math.max(1, y2 - y1));
+      var vh = vmax ? (b.v / vmax) * volH : 0;
+      ctx.globalAlpha = 0.55;
+      ctx.fillRect(x - bw / 2, padT + plotH + gap + volH - vh, bw, vh);
+      ctx.globalAlpha = 1;
+    });
+    [["#e8a33d", 5], ["#1c4fd6", 10], ["#b04fd6", 20]].forEach(function (cfg) {
+      ctx.strokeStyle = cfg[0]; ctx.lineWidth = 1.1; ctx.beginPath(); var started = false;
+      bars.forEach(function (b, i) {
+        var v = mas[cfg[1]][start + i]; if (v == null) return;
+        var x = X(i), y = Y(v); started ? ctx.lineTo(x, y) : ctx.moveTo(x, y); started = true;
+      });
+      ctx.stroke(); ctx.lineWidth = 1;
+    });
+    drawLevels(ctx, padL, padL + plotW, Y, levelsOf(cur.code));
+    ctx.fillStyle = "#8a8f98";
+    [0, Math.floor(bars.length / 2), bars.length - 1].forEach(function (i) {
+      ctx.fillText(bars[i].t.slice(5), Math.min(X(i) - 14, W - 40), H - 3);
+    });
+    geom = { type: "day", bars: bars, all: all, mas: mas, start: start, X: X, Y: Y, plotW: plotW, padL: padL };
+    setStatus("日K · " + bars[0].t + " ～ " + bars[bars.length - 1].t + " 共 " + bars.length + " 根 ｜ 橙 MA5 蓝 MA10 紫 MA20 ｜ 拖动平移、双指缩放、长按读数");
+    if (cross) drawCross();
+  }
+  function redraw() {
+    if (cur.tab === "minute" && lastMinute) drawMinute(lastMinute);
+    else if (cur.tab === "minute5" && lastMinute5) drawMinute5(lastMinute5);
+    else if (cur.tab === "day" && lastKline) drawDay(lastKline);
+  }
+  /* 十字准星：PC 悬停、手机长按 300ms 激活，读数固定显示在图表上方一行 */
+  function drawCross() {
+    if (!geom || !cross) return;
+    var cv = $("#chart"), ctx = cv.getContext("2d");
+    var dpr = window.devicePixelRatio || 1;
+    ctx.save();
+    var i, x, y, txt = "";
+    if (geom.type === "minute5") {
+      i = Math.max(0, Math.min(geom.pts.length - 1, Math.round((cross.x - geom.padL) / geom.plotW * (geom.pts.length - 1))));
+      var p = geom.pts[i]; if (!p) { ctx.restore(); return; }
+      x = geom.X(i); y = geom.Y(p.p);
+      txt = p.date.slice(5) + " " + p.t + "  价 " + p.p.toFixed(2) + (p.pc != null ? "  涨跌 " + ((p.p / p.pc - 1) * 100).toFixed(2) + "%" : "") + "  量 " + (p.v == null ? "—" : Math.round(p.v)) + " 手  均价 " + (p.avg == null ? "—" : p.avg.toFixed(2));
+    } else if (geom.type === "minute") {
+      var tm = (cross.x - geom.padL) / geom.plotW * geom.tot;
+      if (geom.aucW && tm < geom.aucW && geom.apts && geom.apts.length) {
+        var best = null, bd = 1e9, bx = 0;
+        geom.apts.forEach(function (a) {
+          var ax = geom.padL + geom.plotW * ((a.tm / 10) * geom.aucW / geom.tot);
+          var dd = Math.abs(ax - cross.x); if (dd < bd) { bd = dd; best = a; bx = ax; }
+        });
+        if (!best) { ctx.restore(); return; }
+        x = bx; y = geom.Y(best.p);
+        txt = best.t.slice(0, 5) + " 集合竞价  价 " + best.p.toFixed(2) + "  涨跌 " + ((best.p / geom.pc - 1) * 100).toFixed(2) + "%";
+      } else {
+        i = Math.max(0, Math.min(geom.pts.length - 1, Math.round(tm - geom.aucW)));
+        var p = geom.pts[i]; if (!p) { ctx.restore(); return; }
+        x = geom.X(i); y = geom.Y(p.p);
+        txt = p.t + "  价 " + p.p.toFixed(2) + "  涨跌 " + ((p.p / geom.pc - 1) * 100).toFixed(2) + "%  量 " + (p.v == null ? "—" : Math.round(p.v)) + " 手  均价 " + (p.avg == null ? "—" : p.avg.toFixed(2));
+      }
+    } else {
+      i = Math.max(0, Math.min(geom.bars.length - 1, Math.floor((cross.x - geom.padL) / geom.plotW * geom.bars.length)));
+      var b = geom.bars[i]; if (!b) { ctx.restore(); return; }
+      x = geom.X(i); y = geom.Y(b.c);
+      var gi = geom.start + i, prev = gi > 0 ? geom.all[gi - 1].c : b.o;
+      var m5 = geom.mas[5][gi], m10 = geom.mas[10][gi], m20 = geom.mas[20][gi];
+      txt = b.t + "  开 " + b.o.toFixed(2) + " 高 " + b.h.toFixed(2) + " 低 " + b.l.toFixed(2) + " 收 " + b.c.toFixed(2) +
+        "  涨跌 " + ((b.c / prev - 1) * 100).toFixed(2) + "%  量 " + Math.round(b.v || 0) +
+        (m5 ? "  MA5 " + m5.toFixed(2) : "") + (m10 ? " MA10 " + m10.toFixed(2) : "") + (m20 ? " MA20 " + m20.toFixed(2) : "");
+    }
+    ctx.strokeStyle = "rgba(90,98,110,.75)"; ctx.setLineDash([4, 3]); ctx.lineWidth = 1 / dpr + 0.4;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, cv.clientHeight); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cv.clientWidth, y); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "#d42a1e";
+    ctx.beginPath(); ctx.arc(x, y, 3, 0, 7); ctx.fill();
+    ctx.restore();
+    $("#readout").textContent = txt;
+  }
+
+  /* ---------------- 数据加载（AbortController + symbol 二次校验） ---------------- */
+  function newAbort() {
+    if (abortCtrl) abortCtrl.abort();
+    abortCtrl = new AbortController();
+    return abortCtrl.signal;
+  }
+  function fetchJSON(url, signal) {
+    return fetch(url, { signal: signal, cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("http " + r.status);
+      return r.json();
+    });
+  }
+  function refreshQuotes(signal) {
+    var codes = IDX.map(function (x) { return x.code; })
+      .concat(allRows().map(function (x) { return x.code; }));
+    if (codes.indexOf(cur.code) < 0) codes.push(cur.code);
+    codes = codes.filter(function (v, i) { return codes.indexOf(v) === i; }).slice(0, 16);
+    return fetchJSON("/api/quotes?codes=" + codes.join(","), signal).then(function (d) {
+      (d.quotes || []).forEach(function (q) { if (q && q.code) quotesMap[q.code] = q; });
+      collectAuctionTick(quotesMap[cur.code]);
+      lastOkTs = Date.now();
+      updateOverview();
+      if (quotesMap[cur.code]) renderQuote(quotesMap[cur.code]);
+    });
+  }
+  function refreshChart(signal) {
+    var code = cur.code;
+    if (cur.tab === "minute") {
+      return fetchJSON("/api/minute?code=" + code, signal).then(function (d) {
+        if (cur.code !== code || cur.tab !== "minute") return;  // 二次校验防串图
+        if (d.code && d.code !== code) return;
+        lastMinute = d;
+        if (!d.points || !d.points.length) {
+          var q = quotesMap[code];
+          if (q && isAuction(q)) { loadBackendAuction(code, function () { drawMinute({ points: [], last_close: q.last_close }); setStatus("集合竞价进行中，虚线为 09:15–09:25 参考价，09:30 后接连续分时"); }); return; }
+          if (!isIndex(code)) { cur.tab = "day"; syncTabs(); refreshChart(signal); return; }
+          setStatus("暂无分时数据"); return;
+        }
+        loadBackendAuction(code, function () { drawMinute(d); });
+      });
+    }
+    if (cur.tab === "minute5") {
+      if (lastMinute5 && lastMinute5.code === code && Date.now() - minute5Ts < 60000) { drawMinute5(lastMinute5); return Promise.resolve(); }
+      return fetchJSON("/api/minute5?code=" + code, signal).then(function (d) {
+        if (cur.code !== code || cur.tab !== "minute5") return;
+        if (d.code && d.code !== code) return;
+        lastMinute5 = d; minute5Ts = Date.now();
+        if (!d.days || !d.days.length) { setStatus("暂无五日分时数据"); return; }
+        drawMinute5(d);
+      });
+    }
+    if (lastKline && lastKline.code === code && Date.now() - klineTs < 240000) { drawDay(lastKline); return Promise.resolve(); }
+    return fetchJSON("/api/kline?code=" + code, signal).then(function (d) {
+      if (cur.code !== code || cur.tab !== "day") return;
+      if (d.code && d.code !== code) return;
+      lastKline = d; klineTs = Date.now();
+      drawDay(d);
+    });
+  }
+  function tick() {
+    var signal = newAbort();
+    $("#qinfo").classList.add("syncing");
+    refreshQuotes(signal).catch(function () {}).then(function () {
+      $("#qinfo").classList.remove("syncing");
+      return refreshChart(signal).catch(function () { setStatus("行情服务暂不可用，稍后自动重试"); });
+    });
+  }
+  function schedule() {
+    if (pollTimer) clearTimeout(pollTimer);
+    $("#refreshbtn").style.display = isTradingWindow() ? "none" : "inline-block";
+    if (!isTradingWindow()) { pollTimer = null; return; }
+    pollTimer = setTimeout(function () { tick(); schedule(); }, 12000);
+  }
+  $("#refreshbtn").addEventListener("click", function () { tick(); });
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { if (pollTimer) clearTimeout(pollTimer); pollTimer = null; }
+    else { if (Date.now() - lastOkTs > 5000) tick(); schedule(); }
+  });
+  window.addEventListener("online", function () { tick(); schedule(); });
+
+  function select(code, name) {
+    cur.code = code; cur.name = name || code;
+    cur.tab = isIndex(code) ? "day" : "minute5";
+    dv = { count: 60, back: 0 }; lastMinute = null; lastMinute5 = null; cross = null; hideKBtn(); $("#readout").textContent = "";
+    if (lastKline && lastKline.code !== code) { /* 保留缓存但不用 */ }
+    syncTabs(); buildIdxStrip(); buildOverview(); renderTemps();
+    if (quotesMap[code]) renderQuote(quotesMap[code]);
+    tick();
+  }
+  function syncTabs() {
+    document.querySelectorAll("#tabs button[data-tab]").forEach(function (b) {
+      b.classList.toggle("active", b.getAttribute("data-tab") === cur.tab);
+    });
+    $("#zoombar").style.display = cur.tab === "day" ? "flex" : "none";
+  }
+  document.querySelectorAll("#tabs button[data-tab]").forEach(function (b) {
+    b.addEventListener("click", function () { cur.tab = b.getAttribute("data-tab"); hideKBtn(); syncTabs(); tick(); });
+  });
+  document.querySelectorAll("#zoombar button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var z = b.getAttribute("data-z");
+      var total = (lastKline && lastKline.bars) ? lastKline.bars.length : 250;
+      if (z === "in") dv.count = Math.max(10, Math.round(dv.count * 0.6));
+      else if (z === "out") dv.count = Math.min(total, Math.round(dv.count * 1.6));
+      else if (z === "left") dv.back = Math.min(Math.max(0, total - dv.count), dv.back + Math.max(5, Math.round(dv.count * 0.3)));
+      else if (z === "right") dv.back = Math.max(0, dv.back - Math.max(5, Math.round(dv.count * 0.3)));
+      else { dv.count = z === "0" ? total : parseInt(z, 10); dv.back = 0; }
+      hideKBtn();
+      if (lastKline) drawDay(lastKline);
+    });
+  });
+  /* 单日分时弹窗：日K 点选某根 K 线后点底部日期按钮弹出该日分时（当日走 /api/minute，历史日走 /api/daybars，新浪 1 分钟线，近 40 天内有效；竞价段走 /api/auction 落盘数据，历史日亦可取） */
+  var lastPop = null;
+  var popApts = [];
+  function openDayPopup(date) {
+    $("#poptitle").textContent = (cur.name || cur.code) + " " + date + " 分时";
+    $("#popread").textContent = "";
+    $("#popstatus").textContent = "加载中…";
+    $("#popwrap").style.display = "flex";
+    var url = date === todayStr() ? "/api/minute?code=" + cur.code : "/api/daybars?code=" + cur.code + "&date=" + date;
+    fetchJSON(url).then(function (d) {
+      var pts = d.points || [];
+      if (!pts.length) { lastPop = null; $("#popstatus").textContent = "暂无该日分时数据"; return; }
+      var pc = d.last_close != null ? d.last_close : d.prev_close;
+      lastPop = { points: pts, last_close: pc == null ? pts[0].p : pc, source: d.source };
+      if (date === todayStr()) {
+        popApts = getAuction().pts.slice();
+        drawMinute(lastPop, true);
+      } else {
+        popApts = [];
+        fetchJSON("/api/auction?code=" + cur.code + "&date=" + date).then(function (ad) {
+          popApts = toAuctionPts(ad.points);
+          drawMinute(lastPop, true);
+        }).catch(function () { popApts = []; drawMinute(lastPop, true); });
+      }
+      var last = pts[pts.length - 1];
+      $("#popread").textContent = date + "  开 " + pts[0].p.toFixed(2) + "  收 " + last.p.toFixed(2) +
+        (pc != null ? "  涨跌 " + ((last.p / pc - 1) * 100).toFixed(2) + "%" : "");
+    }).catch(function () { $("#popstatus").textContent = "该日分时拉取失败（仅支持近 40 天内的交易日，或源站不稳定），稍后再试"; });
+  }
+  function closeDayPopup() { lastPop = null; popApts = []; $("#popwrap").style.display = "none"; }
+  $("#popclose").addEventListener("click", closeDayPopup);
+  $("#popwrap").addEventListener("click", function (e) { if (e.target === this) closeDayPopup(); });
+  /* 日K 选中态：点选/长按某根 K 线后，图表底部出现日期按钮，点按钮弹当日分时 */
+  function barAtX(x) {
+    if (!geom || geom.type !== "day" || !geom.bars.length) return null;
+    var i = Math.max(0, Math.min(geom.bars.length - 1, Math.floor((x - geom.padL) / geom.plotW * geom.bars.length)));
+    return geom.bars[i];
+  }
+  function showKBtn(date, x) {
+    selBarDate = date;
+    var b = $("#kbtn");
+    b.textContent = date.replace(/-/g, "/") + " 分时 >";
+    b.style.display = "block";
+    if (x != null) {
+      /* 按钮挪到选中 K 线正下方，居中贴住那根线，两端留边不溢出 */
+      var boxW = $("#chart-box").clientWidth || 1;
+      var w = b.offsetWidth || 140;
+      var left = Math.max(w / 2 + 4, Math.min(x, boxW - w / 2 - 4));
+      b.style.left = left + "px";
+    }
+  }
+  function hideKBtn() { selBarDate = null; $("#kbtn").style.display = "none"; }
+  function selectBarAt(x, snap) {
+    var b = barAtX(x); if (!b || !b.t) return;
+    var xi = geom.bars.indexOf(b);
+    if (snap && geom) { cross = { x: geom.X(xi), y: geom.Y(b.c) }; redraw(); }
+    showKBtn(b.t, geom ? geom.X(xi) : null);
+  }
+  /* 点选切换：点已钉住的 K 线取消钉住，点别的 K 线改钉到那根 */
+  function togglePinAt(x) {
+    var b = barAtX(x); if (!b || !b.t) return;
+    if (selBarDate === b.t) { hideKBtn(); cross = null; $("#readout").textContent = ""; redraw(); return; }
+    selectBarAt(x, true);
+  }
+  $("#kbtn").addEventListener("click", function () { if (selBarDate) openDayPopup(selBarDate); });
+  /* 指针交互：日K 单指拖动平移 / 双指捏合缩放 / 长按十字准星；分时 长按十字准星；日K 点选钉住出底部日期按钮（再点取消），双击直接弹分时 */
+  (function () {
+    var cv = $("#chart"), pointers = {}, dragX = null, dragBack = 0, pinchD = 0, lpTimer = null, lpActive = false, downInfo = null;
+    function pos(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+    cv.addEventListener("pointerdown", function (e) {
+      pointers[e.pointerId] = e;
+      var p = pos(e);
+      downInfo = { x: e.clientX, y: e.clientY, t: Date.now() };
+      if (Object.keys(pointers).length === 2) {
+        var ps = Object.values(pointers).map(pos);
+        pinchD = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+        dragX = null; clearTimeout(lpTimer);
+        return;
+      }
+      dragX = e.clientX; dragBack = dv.back; lpActive = false;
+      clearTimeout(lpTimer);
+      lpTimer = setTimeout(function () {
+        lpActive = true; cross = p; redraw();
+      }, 300);
+    });
+    cv.addEventListener("pointermove", function (e) {
+      var p = pos(e);
+      if (e.pointerType === "mouse" && e.buttons === 0 && geom) {
+        cross = p; redraw();
+        return;
+      }
+      if (!(e.pointerId in pointers)) return;
+      pointers[e.pointerId] = e;
+      if (Object.keys(pointers).length === 2) {
+        var ps = Object.values(pointers).map(pos);
+        var d = Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y);
+        if (pinchD > 0 && cur.tab === "day" && lastKline) {
+          var ratio = pinchD / d;
+          if (Math.abs(ratio - 1) > 0.04) {
+            dv.count = Math.max(10, Math.min(lastKline.bars.length, Math.round(dv.count * ratio)));
+            pinchD = d; hideKBtn(); drawDay(lastKline);
+          }
+        }
+        return;
+      }
+      if (lpActive) { cross = p; redraw(); return; }
+      if (dragX != null && Math.abs(e.clientX - dragX) > 10) clearTimeout(lpTimer);
+      if (dragX == null || cur.tab !== "day" || !lastKline) return;
+      var w = cv.clientWidth || 1;
+      var shift = Math.round((e.clientX - dragX) / w * dv.count);
+      var nb = Math.max(0, Math.min(lastKline.bars.length - dv.count, dragBack + shift));
+      if (nb !== dv.back) { dv.back = nb; hideKBtn(); drawDay(lastKline); }
+    });
+    function endPointer(e) {
+      var p = pos(e);
+      var wasLP = lpActive;
+      var isTap = downInfo && (Date.now() - downInfo.t < 400) && Math.abs(e.clientX - downInfo.x) < 12 && Math.abs(e.clientY - downInfo.y) < 12;
+      var selX = null, toggle = false;
+      if (cur.tab === "day" && geom && geom.type === "day") {
+        if (wasLP && cross) selX = cross.x;
+        else if (isTap) { selX = p.x; toggle = true; }
+      }
+      delete pointers[e.pointerId];
+      clearTimeout(lpTimer);
+      if (wasLP) { lpActive = false; cross = null; $("#readout").textContent = ""; redraw(); }
+      dragX = null; pinchD = 0; downInfo = null;
+      if (selX != null) { if (toggle) togglePinAt(selX); else selectBarAt(selX, true); }
+    }
+    ["pointerup", "pointercancel", "pointerleave"].forEach(function (ev) { cv.addEventListener(ev, endPointer); });
+    /* 双击 K 线直接弹当日分时（与点选钉住并存） */
+    cv.addEventListener("dblclick", function (e) {
+      if (cur.tab !== "day" || !geom || geom.type !== "day" || !lastKline) return;
+      var b = barAtX(pos(e).x); if (!b || !b.t) return;
+      openDayPopup(b.t);
+    });
+  })();
+  if ("ResizeObserver" in window) {
+    var ro = new ResizeObserver(function () { redraw(); if (lastPop && $("#popwrap").style.display === "flex") drawMinute(lastPop, true); });
+    ro.observe($("#chart-box"));
+  } else {
+    var rsz; window.addEventListener("resize", function () { clearTimeout(rsz); rsz = setTimeout(function () { redraw(); if (lastPop && $("#popwrap").style.display === "flex") drawMinute(lastPop, true); }, 200); });
+  }
+
+  loadDaily();
+  syncTabs();
+  tick(); schedule();
+</script>
+</body>
+</html>
