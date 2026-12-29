@@ -13,6 +13,11 @@
   header h1 { font-size:17px; font-weight:700; display:inline-block; }
   header .src { font-size:11px; color:#8a8f98; border:1px solid #d5d9e0; border-radius:8px; padding:1px 6px; margin-left:8px; vertical-align:2px; }
   header .note { font-size:12px; color:#8a8f98; margin-top:3px; line-height:1.5; }
+  header .hrow { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  #clock { flex:0 0 auto; background:#5a6b7d; color:#fff; border-radius:10px; padding:6px 12px 7px; text-align:right; line-height:1.15; }
+  #clock .ctime { font-size:30px; font-weight:300; font-variant-numeric:tabular-nums; letter-spacing:1px; white-space:nowrap; }
+  #clock .cdate { font-size:13px; opacity:.92; white-space:nowrap; }
+  @media (max-width: 768px) { #clock .ctime { font-size:24px; } #clock .cdate { font-size:12px; } }
   .num { font-variant-numeric: tabular-nums; }
   #stalebar { display:none; margin:8px 14px 0; background:#fff3cd; border:1px solid #e8c33d; color:#7a5b00;
     border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; }
@@ -138,7 +143,10 @@
 </head>
 <body>
 <header>
-  <h1>啃鸭头个人看盘看板</h1><span class="src" id="srcind">数据源 —</span>
+  <div class="hrow">
+    <div><h1>啃鸭头个人看盘看板</h1><span class="src" id="srcind">数据源 —</span></div>
+    <div id="clock"><div class="ctime num" id="clock-time">--:--:--</div><div class="cdate" id="clock-date">—</div></div>
+  </div>
   <div class="note">GitHub 静态快照：每日格局按收盘终判更新；实时行情、分时、五日、日K、查股不可用。</div>
 </header>
 <div style="margin:10px 14px 0;background:#fff8e1;border:1px solid #f0d48a;border-radius:8px;padding:8px 12px;font-size:13px;color:#7a5b00;">GitHub 静态快照 · 数据截至当日收盘终判 · 实时行情、分时、五日、日K、查股不可用</div>
@@ -1182,6 +1190,20 @@
   } else {
     var rsz; window.addEventListener("resize", function () { clearTimeout(rsz); rsz = setTimeout(function () { redraw(); if (lastPop && $("#popwrap").style.display === "flex") drawMinute(lastPop, true); }, 200); });
   }
+
+  /* 页眉实时时钟（浏览器本地时间，每秒更新） */
+  (function () {
+    var WD = ["星期日","星期一","星期二","星期三","星期四","星期五","星期六"];
+    function pad(n) { return (n < 10 ? "0" : "") + n; }
+    function tickClock() {
+      var d = new Date();
+      var t = $("#clock-time"), c = $("#clock-date");
+      if (t) t.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      if (c) c.textContent = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WD[d.getDay()];
+    }
+    tickClock();
+    setInterval(tickClock, 1000);
+  })();
 
   loadDaily();
   syncTabs();
